@@ -11,6 +11,9 @@
   errors stop automatic retries; `TOKEN_EXCHANGE_UNAVAILABLE` is retryable.
 - Document token credentials/options, renewal, terminal errors and
   GitHub/npm release steps; add a token-login example.
+- Replace `cheerio` with the lighter `htmlparser2` for Open Graph metadata
+  extraction and refresh locked `ws`/`cross-spawn` patch versions so the CI
+  audit gate passes with no known vulnerabilities.
 - Fix a listener that stays "ready" but stops receiving messages after a
   reconnect: the MQTT device id is now kept for the whole process even when
   `FACEBOOK_DEVICE_FILE` cannot be written (a write failure is logged instead of
