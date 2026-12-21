@@ -1,7 +1,7 @@
 {
   "name": "facebook-api-mcp",
-  "version": "3.5.0-rc.2",
-  "description": "Cookie-session Facebook and Messenger API with an agent-facing MCP server.",
+  "version": "3.5.0-rc.3",
+  "description": "Cookie or access-token Facebook and Messenger API with an agent-facing MCP server.",
   "main": "index.js",
   "author": { "name": "Tas33n", "url": "https://github.com/tas33n" },
   "contributors": ["Al Amin / Nexus-016 (Nexus-FCA)", "Avery, Benjamin, David, Maude (facebook-chat-api)", "ntkhang03 and FCA community contributors"],
@@ -46,6 +46,7 @@
     "bot",
     "automation",
     "login",
+    "access-token",
     "appstate",
     "typescript",
     "mqtt",

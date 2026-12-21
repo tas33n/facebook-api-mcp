@@ -72,17 +72,29 @@ Adapt them to host tool names and policies.
 
 ## Chika integration
 
-Chika installs the runtime under `vendor/facebook-api-mcp` and defaults to
-`FACEBOOK_CLIENT_MODULE=facebook-api-mcp`. Upgrade by extracting a tested tarball,
-updating the dependency/lockfile, and running Chika's checks. Old clients are not
-installed alongside it.
+Chika installs the runtime as its `facebook-api-mcp` npm dependency
+(`node_modules/facebook-api-mcp`) and defaults to
+`FACEBOOK_CLIENT_MODULE=facebook-api-mcp`. Upgrade by updating the dependency to
+a published version/tag, refreshing the lockfile, and running Chika's checks. Old
+clients are not installed alongside it.
 
-Chika owns cookie checkpoints and passes `cookieRefreshIntervalMs: 0` to avoid
-duplicate refresh scheduling. Preserve unknown outcomes across the transport and
-outbox. Read normalized reactions from `event.metadata.reaction`. Missing history
-support must throw rather than return a false empty page. Edits cannot be the
-only final-result UI while verification is unresolved. New Facebook skills need
-explicit Chika tool definitions using its existing authorization model.
+Chika supports cookie and token login. In token mode it reads the whole Facebook
+credentials blob (or a plain token) from `config/token.txt` (or
+`FACEBOOK_TOKEN_FILE`) first, falls back to `FACEBOOK_ACCESS_TOKEN` /
+`FACEBOOK_AUTH_TOKEN` from `.env`, and then applies optional
+`FACEBOOK_TOKEN_MACHINE_ID` / `FACEBOOK_TOKEN_USER_ID` / `FACEBOOK_TOKEN_DEVICE_ID`
+context. Chika extracts the embedded token/machine id/uid and passes the plain
+`accessToken` to this provider; `config/account.txt` remains the cookie
+checkpoint and is skipped at startup when a token is configured.
+
+Chika owns refresh scheduling and passes `cookieRefreshIntervalMs: 0` to avoid
+duplicate maintenance; it calls `refreshSession()` from its own timer when
+`c_user`/`xs` are missing, near expiry, or after `SESSION_EXPIRED`, and stops
+retrying on terminal token errors. Preserve unknown outcomes across the transport
+and outbox. Read normalized reactions from `event.metadata.reaction`. Missing
+history support must throw rather than return a false empty page. Edits cannot
+be the only final-result UI while verification is unresolved. New Facebook skills
+need explicit Chika tool definitions using its existing authorization model.
 
 Trusted code uses the same API through `ctx.fca`/`ctx.api`; embedded MCP should
 share it rather than start another login. Stop listeners before disposal.

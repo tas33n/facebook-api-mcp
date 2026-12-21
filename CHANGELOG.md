@@ -1,7 +1,16 @@
 # Changelog
 
-## Unreleased
+## 3.5.0-rc.3 — 2026-12-21
 
+- Add access-token login: exchange an eligible Facebook user token for
+  server-issued cookies, require `c_user`/`xs` plus an authenticated web
+  bootstrap and matching account, and keep the token out of errors/logs.
+- Token-mode renewal re-exchanges the token when cookies are missing, near
+  expiry or after `SESSION_EXPIRED`, validates the new cookies in a temporary jar
+  for the same account, and swaps them only after validation. Terminal token
+  errors stop automatic retries; `TOKEN_EXCHANGE_UNAVAILABLE` is retryable.
+- Document token credentials/options, renewal, terminal errors and
+  GitHub/npm release steps; add a token-login example.
 - Fix a listener that stays "ready" but stops receiving messages after a
   reconnect: the MQTT device id is now kept for the whole process even when
   `FACEBOOK_DEVICE_FILE` cannot be written (a write failure is logged instead of

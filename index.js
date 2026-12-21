@@ -11,7 +11,8 @@ const logger = require("./lib/logger");
 const FacebookSafety = require("./lib/safety/FacebookSafety");
 const LoginManager = require("./lib/auth/LoginManager");
 const ApiFactory = require("./lib/factory/ApiFactory");
-const { CookieSession, readState } = require("./lib/auth/CookieSession");
+const { CookieSession, readState, importCookies, snapshot } = require("./lib/auth/CookieSession");
+const { AccessTokenLogin, failure } = require("./lib/auth/AccessTokenLogin");
 
 const defaultLogRecordSize = 100;
 const defaultUserAgent =
@@ -199,6 +200,10 @@ function normalizeCredentials(loginData) {
   }
   if (loginData === null || typeof loginData !== "object") return {};
   return {
+    accessToken: loginData.accessToken ?? loginData.authToken ?? loginData.authenticationToken ?? loginData.auth_token ?? loginData.access_token,
+    deviceId: loginData.deviceId,
+    machineId: loginData.machineId,
+    userID: loginData.userID,
     appState: loginData.appState ?? loginData.appstate,
     appStatePath: loginData.appStatePath,
     email: loginData.email ?? loginData.username,
@@ -237,20 +242,46 @@ async function loginWithNativeApi(credentials, globalOptions, callback) {
   let cookieSession;
 
   try {
-    if (!credentials.appState && globalOptions.appStatePath && !credentials.email) {
+    const tokenLogin = credentials.accessToken !== undefined ? new AccessTokenLogin(credentials, globalOptions) : null;
+    // Token mode proves account identity with a fresh exchange at startup. During
+    // the session cookies are reused until near expiry or rejected by Facebook.
+    if (tokenLogin) credentials.appState = await tokenLogin.exchange();
+    if (!tokenLogin && !credentials.appState && globalOptions.appStatePath && !credentials.email) {
       credentials.appState = readState(globalOptions.appStatePath).cookies;
     }
     const response = await loginManager.login(
       credentials.appState,
-      credentials.email,
-      credentials.password,
+      tokenLogin ? undefined : credentials.email,
+      tokenLogin ? undefined : credentials.password,
       globalOptions,
       jar,
       credentials.twoFactorCode || credentials.twoFactorCodeProvider
     );
+    if (tokenLogin) AccessTokenLogin.assertWebResponse(response);
     const result = buildAPI(globalOptions, response.body, jar, safety);
     await recoverFbDtsg(result, jar, globalOptions, response.body);
-    cookieSession = new CookieSession(result.ctx, result.api, utils);
+    if (tokenLogin && (result.ctx.userID !== tokenLogin.userID || !result.ctx.fb_dtsg)) {
+      throw failure("TOKEN_WEB_SESSION_INVALID", "Facebook token cookies did not establish an authenticated web session");
+    }
+    const renew = tokenLogin ? async () => {
+      const cookies = await tokenLogin.exchange(result.ctx.userID);
+      const temporary = utils.getJar();
+      importCookies(temporary, cookies);
+      const response = await utils.get("https://www.facebook.com/", temporary, null, globalOptions);
+      AccessTokenLogin.assertWebResponse(response);
+      const dtsg = new ApiFactory(safety).extractFbDtsg(response.body);
+      const user = temporary.getCookies("https://www.facebook.com/").find(c => c.key === "c_user")?.value;
+      if (user !== result.ctx.userID || !dtsg) {
+        throw failure("TOKEN_WEB_SESSION_INVALID", "Renewed Facebook cookies did not establish the same web account");
+      }
+      // Validate in a temporary jar first. Keep the live jar object's identity:
+      // existing API closures and the MQTT reconnect code retain it.
+      await new Promise((resolve, reject) => jar.store.removeAllCookies(error => error ? reject(error) : resolve()));
+      importCookies(jar, snapshot(temporary));
+      applyFbDtsg(result, dtsg, response.body);
+      result.ctx.loggedIn = true;
+    } : null;
+    cookieSession = new CookieSession(result.ctx, result.api, utils, renew);
     result.api.refreshSession = (callback) => {
       const promise = cookieSession.refresh();
       if (typeof callback === "function") promise.then(value => callback(null, value), callback);

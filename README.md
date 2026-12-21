@@ -3,9 +3,10 @@
 Facebook and Messenger APIs for Node.js bots, plus a typed **Model Context
 Protocol server** for AI agents.
 
-**3.5.0-rc.2 · MIT · Node.js 22+ recommended (minimum 20.18.1)**
+**3.5.0-rc.3 · MIT · Node.js 22+ recommended (minimum 20.18.1)**
 
-This unofficial client uses cookie-authenticated web protocols. Core messaging,
+This unofficial client uses Facebook web sessions obtained from cookies or from
+an eligible user access token exchanged for server-issued cookies. Core messaging,
 selected publishing and discovery flows have selected-account live checks;
 experimental features are identified in the [API reference](docs/API_REFERENCE.md#capability-limits).
 
@@ -40,7 +41,45 @@ For reproducible deployments, pin a published Git tag or full commit SHA using
 `github:tas33n/facebook-api-mcp#<tag-or-commit>`.
 
 Both options use the same import: `require("facebook-api-mcp")`.
-See [setup](docs/SETUP.md) for cookies, environment settings and lifecycle guidance.
+See [setup](docs/SETUP.md) for cookies, token login, environment settings and lifecycle guidance.
+
+## Token login
+
+Pass an eligible Facebook user access token (`EAA...`) instead of an app-state
+file. The provider exchanges it with Facebook for server-issued `c_user`/`xs`
+cookies, checks the web session and account, and can renew cookies when they are
+near expiry or rejected. Server eligibility is authoritative; the caller cannot
+request a specific account and the token is never logged.
+
+```js
+const login = require("facebook-api-mcp");
+
+const api = await login({
+  accessToken: process.env.FACEBOOK_ACCESS_TOKEN,
+  // Optional context; from the same app session when available:
+  deviceId: process.env.FACEBOOK_TOKEN_DEVICE_ID,
+  machineId: process.env.FACEBOOK_TOKEN_MACHINE_ID,
+  userID: process.env.FACEBOOK_TOKEN_USER_ID,
+  // Optional cookie checkpoint; rotated cookies are saved atomically:
+  appStatePath: process.env.FACEBOOK_APP_STATE_PATH
+}, { cookieRefreshIntervalMs: 1_800_000 });
+```
+
+`login({ accessToken })` also accepts the aliases `authToken`,
+`authenticationToken`, `auth_token` and `access_token`. A token login starts
+from a fresh exchange; a cookie checkpoint is not required, and when
+`appStatePath` is set it becomes the persistence checkpoint for later
+rotations. Call `api.refreshSession()` (or leave the maintenance interval
+enabled) to re-exchange the token and replace cookies only after the new
+cookies pass the same web-session and account checks. Terminal outcomes such as
+`TOKEN_INVALID`, `TOKEN_EXCHANGE_REJECTED`, `TOKEN_COOKIES_MISSING`,
+`TOKEN_ACCOUNT_MISMATCH`, `AUTH_CHECKPOINT_REQUIRED` and
+`TOKEN_WEB_SESSION_INVALID` stop automatic retries until the operator supplies a
+new token or resolves verification. `TOKEN_EXCHANGE_UNAVAILABLE` is retried
+with backoff. Applications that accept Facebook's base64 credentials blob can
+extract its embedded `access_token`, `machine_id` and `uid` before calling
+`login`; the provider expects the plain token. See
+[setup](docs/SETUP.md#token-login) for renewal, errors and security notes.
 
 ## Simple bot
 
@@ -92,7 +131,7 @@ sanitized results and bounded event polling. See [MCP setup](docs/MCP.md),
 | --- | --- |
 | [DOCS.md](DOCS.md) | Documentation entry point |
 | [API reference](docs/API_REFERENCE.md) | Method index, signatures, arguments, returns and examples |
-| [Setup](docs/SETUP.md) | Install, cookies, lifecycle and troubleshooting |
+| [Setup](docs/SETUP.md) | Install, cookies, token login, publishing and troubleshooting |
 | [MCP](docs/MCP.md) | Client configuration and complete tool catalog |
 | [Bot/agent integration](docs/AGENT_INTEGRATION.md) | Host contracts, command examples and prompts |
 | [Examples](examples/README.md) | Executable Node.js examples |
@@ -101,9 +140,10 @@ sanitized results and bounded event polling. See [MCP setup](docs/MCP.md),
 
 Message editing is acknowledged but independent legacy-history readback remains
 unresolved. Admin/removal, pinning and contact sharing have incomplete live
-verification. Native E2EE support is not implemented. Cookie sessions may expire.
-Mutations with unknown outcomes must not be blindly replayed. Remove-for-me is
-different from unsend-for-everyone. See [capability limits](docs/API_REFERENCE.md#capability-limits).
+verification. Native E2EE support is not implemented. Cookie sessions may expire
+and token exchange depends on server eligibility. Mutations with unknown outcomes
+must not be blindly replayed. Remove-for-me is different from unsend-for-everyone.
+See [capability limits](docs/API_REFERENCE.md#capability-limits).
 
 ## Contribute and credits
 

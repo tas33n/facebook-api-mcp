@@ -1,12 +1,15 @@
 # Runnable examples
 
 Run from the package directory after `npm ci`. Set `FACEBOOK_APP_STATE_PATH` to
-an existing absolute private app-state file path. Cookie values are never command
-arguments. These examples contact Facebook only when executed directly; importing
-their helper functions does not log in.
+an existing absolute private app-state file path for the cookie examples, or
+`FACEBOOK_ACCESS_TOKEN` to a plain user access token for the token example.
+Cookie values and tokens are never command arguments. These examples contact
+Facebook only when executed directly; importing their helper functions does not
+log in.
 
 ```sh
 node examples/cookie-login.js
+node examples/token-login.js
 node examples/discover-posts.js community gardening
 node examples/command-bot.js
 node examples/send-attachment.js THREAD_ID photo.jpg
@@ -16,16 +19,21 @@ PowerShell environment setup:
 
 ```powershell
 $env:FACEBOOK_APP_STATE_PATH = 'C:\private\facebook\appstate.json'
+$env:FACEBOOK_ACCESS_TOKEN = 'EAA...'
 ```
 
 POSIX environment setup:
 
 ```sh
 export FACEBOOK_APP_STATE_PATH=/private/facebook/appstate.json
+export FACEBOOK_ACCESS_TOKEN='EAA...'
 ```
 
 `cookie-login.js` displays capability metadata and disposes the local API.
-`discover-posts.js` reads up to three search pages and displays counts/coverage.
+`token-login.js` exchanges the token for server-issued cookies, optionally
+checkpoints rotations at `FACEBOOK_APP_STATE_PATH`, and performs no MQTT or
+message actions. `discover-posts.js` reads up to three search pages and displays
+counts/coverage.
 Its exported `discover(api, query, maxPages)` returns the deduplicated pages to
 application code, retains the provider cursor/search session, stops on repeated
 cursors, and follows empty locally filtered pages. Filters apply only to returned

@@ -36,7 +36,11 @@ module.exports = function (defaultFuncs, api, ctx) {
           try {
             const resData = await utils.get(source.url, ctx.jar, null, ctx.globalOptions, ctx);
             const finalURL = String(resData.url || source.url);
-            if (/\/(login|checkpoint|recover)(?:[/?#]|$)/i.test(new URL(finalURL).pathname) || /id=["'](?:login_form|checkpointSubmitButton)["']/i.test(resData.body)) {
+            if (/\/(checkpoint|recover)(?:[/?#]|$)/i.test(new URL(finalURL).pathname) || /id=["']checkpointSubmitButton["']/i.test(resData.body)) {
+              ctx.loggedIn = false;
+              throw Object.assign(new Error("Facebook requires interactive account verification"), { code: "AUTH_CHECKPOINT_REQUIRED" });
+            }
+            if (/\/login(?:[/.?#]|$)/i.test(new URL(finalURL).pathname) || /id=["']login_form["']/i.test(resData.body)) {
               ctx.loggedIn = false;
               throw Object.assign(new Error("Facebook requires login or checkpoint verification"), { code: "SESSION_EXPIRED" });
             }
@@ -54,7 +58,7 @@ module.exports = function (defaultFuncs, api, ctx) {
             }
             lastErr = new utils.CustomError(`Could not find fb_dtsg in HTML from ${source.label}`);
           } catch (err) {
-            if (err.code === "SESSION_EXPIRED") throw err;
+            if (err.code === "SESSION_EXPIRED" || err.code === "AUTH_CHECKPOINT_REQUIRED") throw err;
             lastErr = err;
             log.verbose("refreshFb_dtsg", `Fetch from ${source.url} failed: ${err.message}`);
           }

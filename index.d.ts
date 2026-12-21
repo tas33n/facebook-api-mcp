@@ -12,6 +12,16 @@ declare namespace FacebookApiMcp {
   }
 
   interface LoginCredentials {
+    /** Eligible Facebook user token; exchanged for server-issued cookies. */
+    accessToken?: string;
+    authToken?: string;
+    authenticationToken?: string;
+    auth_token?: string;
+    access_token?: string;
+    deviceId?: string;
+    machineId?: string;
+    /** Optional expected account; renewal always keeps the initial account. */
+    userID?: string;
     appState?: AppStateCookie[] | string;
     appstate?: AppStateCookie[] | string;
     appStatePath?: string;

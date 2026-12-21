@@ -23,9 +23,11 @@ ntkhang03's FCA documentation; examples and current contracts are written here.
 
 | Argument | Contract |
 | --- | --- |
-| `credentials.appStatePath` | Absolute/private JSON cookie file; rotations persist atomically |
+| `credentials.accessToken` | Eligible Facebook user token (`EAA...`), exchanged for server-issued cookies; aliases `authToken`, `authenticationToken`, `auth_token`, `access_token` |
+| `credentials.deviceId`, `machineId`, `userID` | Optional native-session context and expected account for token login |
+| `credentials.appStatePath` | Absolute/private JSON cookie file; rotations persist atomically; in token mode it is a post-login checkpoint |
 | `credentials.appState` | Cookie array for host-owned persistence |
-| `options` | `listenEvents`, `emitReady`, `autoMarkRead`, `autoMarkDelivery`, `online`, timeouts and persistence settings |
+| `options` | `listenEvents`, `emitReady`, `autoMarkRead`, `autoMarkDelivery`, `online`, timeouts, `cookieRefreshIntervalMs` and persistence settings |
 | `callback(error, api)` | Callback mode returns undefined; omit to await a Promise |
 
 ```js
@@ -35,8 +37,15 @@ const api = await login({ appStatePath: process.env.FACEBOOK_APP_STATE_PATH }, {
 });
 ```
 
+Token login uses the same entry point with `credentials.accessToken` instead of
+a cookie file. It requires Facebook to allow the token exchange, validates the
+issued `c_user`/`xs` cookies and web session, and renews via `api.refreshSession()`
+or the maintenance interval while keeping the same account. The provider expects
+the plain token; hosts may extract `access_token` from a credentials blob before
+calling `login`. See [token login](SETUP.md#token-login) for terminal error codes.
+
 ESM uses `import login from "facebook-api-mcp"`. Do not log the authenticated API
-object or app-state contents.
+object, access tokens or app-state contents.
 
 ## Send and reply
 
@@ -187,8 +196,17 @@ metadata parsing, not image/video understanding.
 
 `setOptions(options)` changes runtime settings; configure identity/login settings
 before login. `getAppState`/`saveSession` expose credentials to trusted host code.
-`refreshSession()` is single-flight and flushes configured cookie files.
-`disposeApi(api)` closes local resources without logout.
+`refreshSession()` is single-flight and flushes configured cookie files; in token
+mode it re-exchanges the token, validates the new cookies against the same
+account and updates `fb_dtsg` after swapping the live jar. `disposeApi(api)` closes
+local resources without logout.
+
+Token login terminal codes (`TOKEN_INVALID`, `TOKEN_EXCHANGE_REJECTED`,
+`TOKEN_COOKIES_MISSING`, `TOKEN_ACCOUNT_MISMATCH`, `AUTH_CHECKPOINT_REQUIRED`,
+`TOKEN_WEB_SESSION_INVALID`) stop automatic renewal until the operator supplies
+a new token or resolves verification. `TOKEN_EXCHANGE_UNAVAILABLE` is temporary
+and retried with backoff. `SESSION_EXPIRED` from cookie-session refresh means the
+next login/renewal must obtain fresh cookies.
 
 `HTTP_OUTCOME_UNKNOWN`, `MQTT_RESPONSE_TIMEOUT`, `MQTT_DISCONNECTED` and
 `MQTT_TASK_FAILED` require outcome-aware handling. A local timeout/cancellation
