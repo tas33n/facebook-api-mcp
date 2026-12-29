@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Upload attachment streams whose length `form-data` cannot measure (canvas,
+  `PassThrough`, chunked HTTP responses) by buffering them first; they previously
+  failed with an empty `RequestError` or HTTP 400.
+- Parse mentions in `message_reply` events and `messageReply` from both the legacy
+  and the nested metadata format, as `message` events already do.
+
 ## 3.5.0-rc.3 — 2026-12-21
 
 - Add access-token login: exchange an eligible Facebook user token for

@@ -264,13 +264,41 @@ async function post(url, jar, form, options, ctx, customHeader) {
     });
 }
 
+// form-data can only measure file streams and HTTP responses that declare a length.
+function hasMeasurableLength(value) {
+    if (Object.prototype.hasOwnProperty.call(value, "fd")) return true;
+    return value.httpVersion !== undefined && /^\d+$/.test(value.headers?.["content-length"] ?? "");
+}
+
+function guessExtension(buffer) {
+    const ascii = (start, end) => buffer.toString("latin1", start, end);
+    if (ascii(1, 4) === "PNG") return ".png";
+    if (ascii(0, 3) === "\xff\xd8\xff") return ".jpg";
+    if (ascii(0, 3) === "GIF") return ".gif";
+    if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return ".webp";
+    if (ascii(4, 8) === "ftyp") return ".mp4";
+    if (ascii(0, 3) === "ID3") return ".mp3";
+    return ".bin";
+}
+
+async function appendFormValue(body, key, value) {
+    if (!isReadableStream(value) || hasMeasurableLength(value)) return body.append(key, value);
+    // Buffer other streams (canvas, PassThrough, chunked downloads) so the upload has a length.
+    const chunks = [];
+    for await (const chunk of value) chunks.push(Buffer.from(chunk));
+    const buffer = Buffer.concat(chunks);
+    if (!buffer.length) throw new TypeError("Attachment stream is empty");
+    const name = typeof value.path === "string" ? value.path.split(/[\\/]/).pop() : "";
+    body.append(key, buffer, { filename: name || "attachment" + guessExtension(buffer) });
+}
+
 async function postFormData(url, jar, form, qs, options, ctx) {
     ctx?.cookieSession?.touch();
     var headers = getHeaders(url, options, ctx);
     const body = new FormData();
     form = cleanObject(form);
     for (const key in form) {
-        body.append(key, form[key]);
+        await appendFormValue(body, key, form[key]);
     }
     Object.assign(headers, body.getHeaders());
 
@@ -857,14 +885,14 @@ function formatAttachment(attachments, attachmentIds, attachmentMap, shareMap) {
         }) : [];
 }
 
-function formatDeltaMessage(m) {
-    var md = m.messageMetadata;
+// Facebook sends mention ranges either as JSON in data.prng or as a nested map in messageMetadata.
+function parseDeltaMentions(m) {
+    var md = m && m.messageMetadata;
     var mentions = {};
-    var body = m.body || "";
-    var args = body == "" ? [] : body.trim().split(/\s+/);
+    var body = (m && m.body) || "";
 
     // Parse old PRNG format
-    if (m.data && m.data.prng) {
+    if (m && m.data && m.data.prng) {
         try {
             var mdata = JSON.parse(m.data.prng);
             for (var i = 0; i < mdata.length; i++) {
@@ -890,6 +918,15 @@ function formatDeltaMessage(m) {
             }
         } catch (e) {}
     }
+    return mentions;
+}
+
+function formatDeltaMessage(m) {
+    var md = m.messageMetadata;
+    var mentions = parseDeltaMentions(m);
+    var body = m.body || "";
+    var args = body == "" ? [] : body.trim().split(/\s+/);
+
     return {
         type: "message",
         senderID: formatID(md.actorFbId.toString()),
@@ -1911,6 +1948,7 @@ module.exports = {
     get2: get2,
     post: post,
     postFormData: postFormData,
+    parseDeltaMentions: parseDeltaMentions,
     generateThreadingID: generateThreadingID,
     generateOfflineThreadingID: generateOfflineThreadingID,
     getGUID: getGUID,

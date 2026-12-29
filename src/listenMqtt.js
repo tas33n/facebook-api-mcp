@@ -1264,24 +1264,9 @@ function parseDelta(defaultFuncs, api, ctx, globalCallback, { delta }) {
           };
           globalCallback(null, messageUnsend);
         } else if (delta.deltaMessageReply) {
-          const mdata =
-            delta.deltaMessageReply.message === undefined
-              ? []
-              : delta.deltaMessageReply.message.data === undefined
-                ? []
-                : delta.deltaMessageReply.message.data.prng === undefined
-                  ? []
-                  : JSON.parse(delta.deltaMessageReply.message.data.prng);
-
-          const m_id = mdata.map((u) => u.i);
-          const m_offset = mdata.map((u) => u.o);
-          const m_length = mdata.map((u) => u.l);
-          const mentions = {};
-          for (let i = 0; i < m_id.length; i++) {
-            mentions[m_id[i]] = (
-              delta.deltaMessageReply.message.body || ""
-            ).substring(m_offset[i], m_offset[i] + m_length[i]);
-          }
+          const mentions = utils.parseDeltaMentions(
+            delta.deltaMessageReply.message
+          );
           const callbackToReturn = {
             type: "message_reply",
             threadID: (delta.deltaMessageReply.message.messageMetadata.threadKey
@@ -1328,26 +1313,9 @@ function parseDelta(defaultFuncs, api, ctx, globalCallback, { delta }) {
             ).map((e) => e.toString()),
           };
           if (delta.deltaMessageReply.repliedToMessage) {
-            const mdata =
-              delta.deltaMessageReply.repliedToMessage === undefined
-                ? []
-                : delta.deltaMessageReply.repliedToMessage.data === undefined
-                  ? []
-                  : delta.deltaMessageReply.repliedToMessage.data.prng ===
-                    undefined
-                    ? []
-                    : JSON.parse(
-                      delta.deltaMessageReply.repliedToMessage.data.prng
-                    );
-            const m_id = mdata.map((u) => u.i);
-            const m_offset = mdata.map((u) => u.o);
-            const m_length = mdata.map((u) => u.l);
-            const rmentions = {};
-            for (let i = 0; i < m_id.length; i++) {
-              rmentions[m_id[i]] = (
-                delta.deltaMessageReply.repliedToMessage.body || ""
-              ).substring(m_offset[i], m_offset[i] + m_length[i]);
-            }
+            const rmentions = utils.parseDeltaMentions(
+              delta.deltaMessageReply.repliedToMessage
+            );
             callbackToReturn.messageReply = {
               threadID: (delta.deltaMessageReply.repliedToMessage
                 .messageMetadata.threadKey.threadFbId
